@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Sensor</string>
+    <string name="status_recording">Status: Recording</string>
+    <string name="status_waiting">Status: Waiting</string>
+    <string name="button_stop">Stop Recording</string>
+    <string name="button_start">Start Recording</string>
+    <string name="accel_placeholder">Accel: (x, y, z)</string>
+    <string name="gyro_placeholder">Gyro: (x, y, z)</string>
+    <string name="permission_denied">Sensor permission is required.</string>
+</resources>
