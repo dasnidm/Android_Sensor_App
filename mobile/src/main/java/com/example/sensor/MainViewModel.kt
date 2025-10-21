@@ -24,7 +24,7 @@ data class MainUiState(
     val connectedWatches: List<String> = emptyList()
 )
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(application: Application) : AndroidViewModel(application), NodeClient.OnNodeListChangedListener {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState = _uiState.asStateFlow()
@@ -42,7 +42,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshFileList()
         // Only check connected watches if Wearable API is available
         if (nodeClient != null) {
-            // NodeClient no longer exposes a OnNodeListChangedListener in recent APIs; poll instead
+            nodeClient?.addListener(this)
             checkConnectedWatches()
         } else {
             _uiState.value = _uiState.value.copy(connectedWatches = listOf("Wearable API not available"))
@@ -51,7 +51,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        // nothing to remove; we didn't register a listener
+        nodeClient?.removeListener(this)
+    }
+
+    override fun onConnectedNodes(nodes: List<Node>) {
+        Log.d("MainViewModel", "Connected nodes list changed, refreshing...")
+        checkConnectedWatches()
     }
 
     fun checkConnectedWatches() {

@@ -1,9 +1,14 @@
 package com.example.sensor.presentation
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.Manifest
-import android.content.pm.PackageManager
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,9 +36,44 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // Request battery optimization exemption for better sensor data collection
+        requestBatteryOptimizationExemption()
 
         setContent {
             SensorApp()
+        }
+    }
+    
+    private fun requestBatteryOptimizationExemption() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val packageName = packageName
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                try {
+                    val intent = Intent().apply {
+                        action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                        data = Uri.parse("package:$packageName")
+                    }
+                    // Check if there's an activity that can handle this intent
+                    if (intent.resolveActivity(packageManager) != null) {
+                        startActivity(intent)
+                        Toast.makeText(
+                            this, 
+                            "Please allow battery optimization exemption for better data collection", 
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        // Wear OS may not support this setting UI
+                        Log.d("MainActivity", "Battery optimization settings not available on this device")
+                        // Toast 안 띄우거나 다른 메시지
+                    }
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Failed to request battery optimization exemption", e)
+                }
+            } else {
+                Log.d("MainActivity", "Battery optimization already disabled")
+            }
         }
     }
 }

@@ -71,5 +71,5 @@ def visualize_sensor_data(filepath):
 
 if __name__ == '__main__':
     # The name of the CSV file found in the directory
-    csv_file = 'bt1.csv'
+    csv_file = 'bt2.csv'
     visualize_sensor_data(csv_file)

@@ -34,18 +34,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val nodeClient by lazy { Wearable.getNodeClient(application) }
 
     init {
-        var previousRunning = false
         SensorService.isServiceRunning.onEach { isRunning ->
-            // When the service stops (previously running -> now stopped), refresh and auto-send latest file
-            if (!isRunning && previousRunning) {
+            if (!isRunning && _uiState.value.isRecording) {
                 refreshFileList()
-                // Auto-send the newest file if available and not currently sending
-                val newest = _uiState.value.fileList.firstOrNull()
-                if (newest != null && _uiState.value.sendingStatus == null) {
-                    sendFile(newest)
-                }
             }
-            previousRunning = isRunning
             _uiState.value = _uiState.value.copy(isRecording = isRunning)
         }.launchIn(viewModelScope)
 
@@ -66,30 +58,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val connectedNodes = nodeClient.connectedNodes.await()
                 Log.d(TAG, "Connected nodes: ${connectedNodes.map { "${it.displayName} (${it.id})" }}")
-
+                
                 // Log all connected nodes for debugging
                 connectedNodes.forEach { node ->
                     Log.d(TAG, "Connected node: displayName='${node.displayName}', id='${node.id}', isNearby=${node.isNearby}")
                 }
-
-                // Avoid sending to the local node (watch itself)
-                val localNode = try {
-                    nodeClient.localNode.await()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not get local node: ${e.message}")
-                    null
+                
+                // Try to find mobile node, but be more flexible
+                val mobileNode = connectedNodes.find { node ->
+                    node.displayName.contains("mobile", ignoreCase = true) || 
+                    node.id.contains("mobile", ignoreCase = true) ||
+                    node.displayName.contains("phone", ignoreCase = true) ||
+                    node.displayName.contains("android", ignoreCase = true) ||
+                    !node.isNearby // Usually phones are not nearby (they're connected via cloud)
+                } ?: connectedNodes.firstOrNull() ?: run {
+                    _uiState.value = _uiState.value.copy(sendingStatus = "Error: No phone connected")
+                    Log.w(TAG, "No connected node found.")
+                    return@launch
                 }
-
-                // Prefer a nearby node (likely the phone) and ensure it's not the local node
-                val mobileNode = connectedNodes
-                    .filter { it.id != localNode?.id }
-                    .sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.displayName })
-                    .firstOrNull()
-                    ?: run {
-                        _uiState.value = _uiState.value.copy(sendingStatus = "Error: No phone connected")
-                        Log.w(TAG, "No connected node found (after filtering local node).")
-                        return@launch
-                    }
 
                 _uiState.value = _uiState.value.copy(sendingStatus = "Sending ${file.name}...")
                 Log.d(TAG, "Attempting to send file: ${file.name} (${file.length()} bytes) to ${mobileNode.displayName} (${mobileNode.id})")
